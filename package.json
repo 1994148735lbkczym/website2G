@@ -6,12 +6,17 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "dev": "astro dev",
+    "dev": "astro dev --port 6614",
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro"
   },
   "dependencies": {
-    "astro": "^6.4.4"
+    "@types/three": "^0.184.1",
+    "astro": "^6.4.4",
+    "gsap": "^3.12.5",
+    "lenis": "^1.1.18",
+    "sass": "^1.83.4",
+    "three": "^0.184.0"
   }
 }

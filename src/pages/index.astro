@@ -1,17 +1,142 @@
 ---
-
+import '../styles/global.scss';
+import WaveCanvas from '../components/WaveCanvas.astro';
+import Fake3DRoom from '../components/Fake3DRoom.astro';
+import SmoothCursor from '../components/SmoothCursor.astro';
+import GlitchText from '../components/GlitchText.astro';
+import WindowLatticeProjects from '../components/WindowLatticeProjects.astro';
 ---
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
+<!doctype html>
+<html lang="en" class="is-scroll-blocked">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="generator" content={Astro.generator} />
+    <title>AW Reproduction Playground</title>
+    <!-- 引入瘦高的 Bebas Neue 字体 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap" rel="stylesheet">
+  </head>
+  <body>
+    <!-- Site Intro Mask -->
+    <div class="site-intro">
+      <div class="site-intro__border site-intro__border--left"></div>
+      <div class="site-intro__border site-intro__border--right"></div>
+      <div class="site-intro__border site-intro__border--top"></div>
+      <div class="site-intro__border site-intro__border--bottom"></div>
+    </div>
+    
+    <SmoothCursor />
+    
+    <div class="first-screen">
+      <WaveCanvas />
+      
+      <!-- 过渡卡片，置于首屏底部 -->
+      <div class="transition-card">
+        <GlitchText text="CREATIVE" />
+        <GlitchText text="DEVELOPER" />
+      </div>
+    </div>
+
+    <Fake3DRoom />
+
+    <WindowLatticeProjects />
+
+    <script>
+      import { gsap } from 'gsap';
+      import Lenis from 'lenis';
+
+      // 1. Setup smooth scroll
+      window.lenis = new Lenis({
+        lerp: 0.1,
+        smoothWheel: true,
+      });
+
+      // Tie GSAP Ticker to Lenis
+      gsap.ticker.add((time) => {
+        window.lenis.raf(time * 1000);
+      });
+      gsap.ticker.lagSmoothing(0);
+
+      // 2. Play intro animation
+      const init = () => {
+        const intro = document.querySelector('.site-intro');
+        const borders = document.querySelectorAll('.site-intro__border');
+
+        const tl = gsap.timeline();
+
+        // Reveal effect by animating borders
+        tl.to(borders, {
+          scaleX: 0,
+          scaleY: 0,
+          duration: 1.5,
+          ease: 'expo.inOut',
+          stagger: 0.1,
+          onComplete: () => {
+            gsap.set(intro, { opacity: 0, pointerEvents: 'none' });
+            document.documentElement.classList.remove('is-scroll-blocked');
+          }
+        });
+      };
+
+      // Run init when DOM is ready
+      document.addEventListener('DOMContentLoaded', init);
+    </script>
+
+    <style lang="scss">
+      .first-screen {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+        overflow: hidden;
+      }
+      .transition-card {
+        position: absolute;
+        bottom: 0px; /* 往下移一点盖住可能的缝隙 */
+        left: 0;
+        width: 100%;
+        box-sizing: border-box; /* 极其关键：防止 padding 撑爆屏幕导致 6614 被挤出去 */
+        background-color: #fdf5e6;
+        border: 2px solid #d2b48c; /* 每条边都用浅棕色描 */
+        padding: 3rem 25vw; /* 给上下花纹留出空间，给左右文字留出空隙 */
+        z-index: 10;
+        display: flex;
+        /* 改为居中对齐，并使用 gap 严格控制两个词的间距 */
+        justify-content: center;
+        gap: 0.8em; /* 间距刚好能塞下一个多一点的字母 */
+        align-items: center;
+      }
+      
+      /* 上下边缘的花纹装饰 */
+      .transition-card::before,
+      .transition-card::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        width: 100%;
+        height: 40px; /* 把高度调大，让花纹清晰可见 */
+        box-sizing: border-box;
+        background-image: url('/images/003.png'); 
+        background-repeat: repeat-x; 
+        background-size: auto 100%; 
+        opacity: 0.9;
+        /* 直接使用处理好的原图，利用 multiply 轻微叠底以确保完全融入背景 */
+        mix-blend-mode: multiply; 
+      }
+      
+      .transition-card::before {
+        top: 0;
+        border-bottom: 2px solid #d2b48c; /* 上方花纹的下边缘描边 */
+      }
+      
+      .transition-card::after {
+        bottom: 0;
+        transform: scaleY(-1); 
+        border-bottom: 2px solid #d2b48c; /* 由于 scaleY(-1) 上下翻转了，给它的 bottom 描边其实在视觉上是上方描边 */
+      }
+    </style>
+  </body>
 </html>

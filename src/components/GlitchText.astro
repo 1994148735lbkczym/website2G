@@ -1,0 +1,259 @@
+---
+interface Props {
+  text: string;
+}
+const { text } = Astro.props;
+---
+
+<div class="slot-text-container">
+  <h1 class="slot-text" data-text={text}>
+    <!-- JS 将在这里注入视窗和跑道 -->
+  </h1>
+</div>
+
+<script>
+  class SlotChar {
+    constructor(char, element) {
+      this.realChar = char;
+      this.element = element;
+      this.symbols = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!<>-_\\/[]{}—=+*^?#';
+      
+      this.isAnimating = false;
+      this.progress = 1; // 1 means at rest
+      this.targetVal = 0;
+      this.currentVal = 0;
+      this.direction = 0;
+      
+      // 创建跑道容器
+      this.track = document.createElement('div');
+      this.track.className = 'char-track';
+      this.element.appendChild(this.track);
+      
+      // 初始渲染：只需包含一个真实的字符
+      this.renderIdle();
+    }
+
+    renderIdle() {
+      this.track.innerHTML = '';
+      this.track.style.flexDirection = 'column';
+      this.track.style.transform = 'translate3d(0, 0, 0)';
+      
+      const span = document.createElement('span');
+      span.className = 'char-item';
+      span.innerText = this.realChar;
+      this.track.appendChild(span);
+    }
+
+    trigger() {
+      if (this.isAnimating) return; // 已经在跑了就忽略
+      this.isAnimating = true;
+      this.progress = 0;
+      this.currentVal = 0;
+
+      // 1. 随机决定方向: 0=向上滚, 1=向下滚（去掉左右滚，避免非等宽字体横向错位）
+      this.direction = Math.floor(Math.random() * 2);
+      
+      // 2. 随机生成 8~15 个干扰字母跑道
+      const trackLength = Math.floor(Math.random() * 8) + 8;
+      
+      this.track.innerHTML = '';
+      
+      // 设置 flex 布局方向
+      if (this.direction === 0 || this.direction === 1) {
+        this.track.style.flexDirection = 'column';
+      } else {
+        this.track.style.flexDirection = 'row';
+      }
+
+      // 生成跑道内容 (起点是 RealChar, 中间是乱码, 终点也是 RealChar)
+      // 这样无论滚多远，最后都能完美停在真实字母上
+      const chars = [this.realChar];
+      for (let i = 0; i < trackLength; i++) {
+        chars.push(this.symbols[Math.floor(Math.random() * this.symbols.length)]);
+      }
+      chars.push(this.realChar);
+
+      // 如果是反向滚动（向下、向右），则需要把终点放在最开头，起点放在最末尾
+      if (this.direction === 1 || this.direction === 3) {
+        chars.reverse();
+      }
+
+      // 渲染节点
+      chars.forEach(c => {
+        const span = document.createElement('span');
+        span.className = 'char-item';
+        span.innerText = c;
+        this.track.appendChild(span);
+      });
+
+      // 3. 计算动画的起点和终点
+      // 单位直接使用 css 的 em (纵向) 和 ch (横向)，完美适配字体大小，不用 JS 计算像素
+      const distance = trackLength + 1;
+
+      if (this.direction === 0) { // 向上滚：轨道初始在 0，向上位移到负数
+        this.currentVal = 0;
+        this.targetVal = -distance;
+      } else if (this.direction === 1) { // 向下滚：轨道初始在上方负数，向下位移到 0
+        this.currentVal = -distance;
+        this.targetVal = 0;
+      } else if (this.direction === 2) { // 向左滚：轨道初始在 0，向左位移到负数
+        this.currentVal = 0;
+        this.targetVal = -distance;
+      } else if (this.direction === 3) { // 向右滚：轨道初始在左侧负数，向右位移到 0
+        this.currentVal = -distance;
+        this.targetVal = 0;
+      }
+
+      // 强制更新初始样式 (应用 currentVal)
+      this.applyTransform();
+    }
+
+    tick() {
+      if (!this.isAnimating) return;
+
+      // 使用 Ease-Out 缓动公式：这里的数字控制速度。
+      // 数字越小（比如 0.03），滚动的速度越慢、刹车的时间越长。
+      this.currentVal += (this.targetVal - this.currentVal) * 0.03;
+
+      // 判定是否到达终点 (极小误差内)
+      if (Math.abs(this.targetVal - this.currentVal) < 0.01) {
+        this.currentVal = this.targetVal;
+        this.isAnimating = false;
+        
+        // 动画结束，清理 DOM，恢复到极致性能的单字母状态
+        this.renderIdle();
+        return;
+      }
+
+      this.applyTransform();
+    }
+
+    applyTransform() {
+      if (this.direction === 0 || this.direction === 1) {
+        this.track.style.transform = `translate3d(0, ${this.currentVal}em, 0)`;
+      } else {
+        this.track.style.transform = `translate3d(${this.currentVal}ch, 0, 0)`;
+      }
+    }
+  }
+
+  class SlotTextController {
+    constructor(element) {
+      this.element = element;
+      const text = element.dataset.text;
+      
+      this.element.innerHTML = '';
+      this.slotChars = [];
+
+      // 拆分字符串，创建所有字母的独立视窗
+      text.split('').forEach(char => {
+        const viewport = document.createElement('span');
+        viewport.className = 'char-viewport';
+        
+        // 核心修复：创建一个不可见的占位符，完美撑开视窗，完美适应每个字母的真实宽和高！
+        const spacer = document.createElement('span');
+        spacer.className = 'char-spacer';
+        spacer.innerText = char;
+        viewport.appendChild(spacer);
+
+        this.element.appendChild(viewport);
+        
+        this.slotChars.push(new SlotChar(char, viewport));
+      });
+
+      // 绑定鼠标悬停事件
+      this.element.addEventListener('mouseenter', () => {
+        // 让所有字母随机错开几帧启动，形成波浪感
+        this.slotChars.forEach((sc, i) => {
+          setTimeout(() => { sc.trigger(); }, Math.random() * 150);
+        });
+      });
+
+      this.tick = this.tick.bind(this);
+      requestAnimationFrame(this.tick);
+    }
+
+    tick() {
+      // 1. 驱动所有子字母的动画计算
+      this.slotChars.forEach(sc => sc.tick());
+
+      // 2. 极其罕见的随机触发（降低频率：现在大概每 10-20 秒才偶尔抽动一次）
+      // 如果你想让它更安静，可以改成 0.0005；如果想让它更频繁，可以改成 0.01
+      if (Math.random() < 0.001) {
+        const randIndex = Math.floor(Math.random() * this.slotChars.length);
+        this.slotChars[randIndex].trigger();
+      }
+
+      requestAnimationFrame(this.tick);
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.slot-text').forEach(el => new SlotTextController(el));
+  });
+</script>
+
+<style lang="scss">
+  .slot-text-container {
+    position: relative;
+    z-index: 10;
+    pointer-events: auto; 
+    
+    /* 增加悬浮热区，不然单个字母之间可能有缝隙 */
+    padding: 2rem;
+  }
+
+  .slot-text {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: #d2b48c;
+    font-size: 12rem;
+    font-weight: 800;
+    // 把字母间距调到极小（甚至轻微负数），让字母几乎贴在一起
+    letter-spacing: -0.02em; 
+    font-family: 'Bebas Neue', Impact, sans-serif;
+    text-transform: uppercase;
+    margin: 0;
+    
+    transform: scaleX(3); 
+    // 把文字拉高一点，会更接近你图里那种瘦高的感觉
+    transform: scaleY(1.5);
+
+    // 行高 1 极其关键，这是 1em 完美等于字体高度的基石
+    line-height: 1; 
+
+    // 使用 :global 是因为子元素由 JS 动态创建
+    :global(.char-viewport) {
+      display: inline-flex;
+      position: relative;
+      overflow: hidden; // 这就是“老虎机”开槽的精髓，超出的跑道全部看不见
+      justify-content: center;
+      align-items: center;
+    }
+
+    :global(.char-spacer) {
+      opacity: 0;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    :global(.char-track) {
+      display: flex;
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      align-items: center;
+      will-change: transform; // 开启硬件加速
+    }
+
+    :global(.char-item) {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 1em;
+      flex-shrink: 0; // 防止轨道被挤压变形
+    }
+  }
+</style>

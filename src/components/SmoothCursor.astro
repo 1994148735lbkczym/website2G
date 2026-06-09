@@ -1,0 +1,76 @@
+---
+---
+
+<div class="cursor-dot"></div>
+
+<script>
+  class SmoothCursor {
+    constructor() {
+      this.dot = document.querySelector('.cursor-dot');
+      
+      // 初始位置设在屏幕中间
+      this.mouseX = window.innerWidth / 2;
+      this.mouseY = window.innerHeight / 2;
+      
+      // 黑点的实际渲染位置
+      this.dotX = this.mouseX;
+      this.dotY = this.mouseY;
+
+      // 监听鼠标真实位置的移动
+      window.addEventListener('mousemove', (e) => {
+        this.mouseX = e.clientX;
+        this.mouseY = e.clientY;
+      });
+
+      // 绑定动画循环
+      this.tick = this.tick.bind(this);
+      requestAnimationFrame(this.tick);
+    }
+
+    tick() {
+      // 核心算法：线性插值 (Lerp)
+      // 每一帧，黑点都向真实的鼠标位置移动“它们之间距离的 15% (0.15)”
+      // 这会自然产生一种随着距离变近、速度逐渐变慢的极为顺滑的拖拽感
+      this.dotX += (this.mouseX - this.dotX) * 0.02;
+      this.dotY += (this.mouseY - this.dotY) * 0.02;
+
+      // 使用 3D 变换进行 GPU 硬件加速渲染，让黑点移动绝对不卡顿
+      // 减去 4px 是为了让光标完美居中（因为黑点宽高是 8px）
+      this.dot.style.transform = `translate3d(${this.dotX - 4}px, ${this.dotY - 4}px, 0)`;
+
+      // 将平滑后的最终坐标挂载到 window，供波浪场等其他组件读取
+      window.customCursorX = this.dotX;
+      window.customCursorY = this.dotY;
+
+      // 递归调用，持续渲染
+      requestAnimationFrame(this.tick);
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    new SmoothCursor();
+  });
+</script>
+
+<style lang="scss">
+  // 全局隐藏原生鼠标指针
+  :global(*) {
+    cursor: none !important;
+  }
+
+  .cursor-dot {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 8px;
+    height: 8px;
+    background-color: var(--color-white);
+    border-radius: 50%;
+    
+    // 取消鼠标事件响应，防止黑点挡住底下的元素导致无法点击
+    pointer-events: none; 
+    
+    // 保证光标在所有内容的最上层
+    z-index: 9999;
+  }
+</style>

@@ -1,0 +1,60 @@
+// f:\UI_ex\aw-reproduction\src\styles\global.scss
+
+:root {
+  --color-primary: #160000;
+  --color-secondary: #f40c3f;
+  --color-white: #ffffff;
+}
+
+html.theme-contrasted {
+  --color-primary: #f40c3f;
+  --color-secondary: #160000;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100vh;
+  background-color: var(--color-primary);
+  color: var(--color-secondary);
+  font-family: sans-serif;
+}
+
+html.is-scroll-blocked, html.is-scroll-blocked body {
+  overflow: hidden;
+}
+
+.site-intro {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 100;
+  width: 100%;
+  height: 100%;
+  background-color: var(--color-secondary);
+  pointer-events: all;
+
+  &__border {
+    position: absolute;
+    background-color: var(--color-primary);
+
+    &--left, &--right {
+      top: 0;
+      width: 1px;
+      height: 100%;
+      transform-origin: 50% 0;
+    }
+    &--left { left: 1rem; }
+    &--right { right: 1rem; }
+
+    &--top, &--bottom {
+      left: 0;
+      width: 100%;
+      height: 1px;
+      transform-origin: 0 50%;
+    }
+    &--top { top: 1rem; }
+    &--bottom { bottom: 1rem; }
+  }
+}

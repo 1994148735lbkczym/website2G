@@ -1,0 +1,613 @@
+---
+// WindowLatticeProjects.astro
+---
+
+<!-- 整个滚动容器，供 GSAP 劫持和 Pinning 使用 -->
+<div class="scroll-scene-container">
+  
+  <!-- 水墨泼溅滤镜定义 -->
+  <svg style="position:absolute; width:0; height:0; pointer-events:none;">
+    <filter id="ink-splash" x="-20%" y="-20%" width="140%" height="140%">
+      <!-- 生成云雾状的分形噪点，用于模拟宣纸纤维和水墨不规则的渗化 -->
+      <feTurbulence type="fractalNoise" baseFrequency="0.015" numOctaves="4" result="noise" />
+      <!-- 用噪点对原图进行剧烈的空间扭曲置换，产生泼墨边缘 -->
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="250" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+  </svg>
+
+  <!-- 最底层视窗：真正的 3D WebGL 球体画布 -->
+  <div class="domain-container">
+    <canvas id="webgl-canvas" class="webgl-canvas"></canvas>
+  </div>
+
+  <!-- SVG 表层机关：遮罩外壳 -->
+  <section class="ice-crack-wrapper js-ice-wrapper">
+    <svg 
+      class="ice-crack-svg" 
+      viewBox="0 0 1920 1080" 
+      preserveAspectRatio="xMidYMid slice"
+    >
+      <g class="ice-lines">
+        <!-- 静态外围碎冰 -->
+        <polygon points="0,0 600,0 300,300 0,300" class="ice-pane-bg" />
+        <polygon points="600,0 1320,0 960,150" class="ice-pane-bg" />
+        <polygon points="1320,0 1920,0 1920,300 1620,300" class="ice-pane-bg" />
+        <polygon points="1920,300 1720,540 1620,300" class="ice-pane-bg" />
+        <polygon points="1720,540 1920,780 1620,780" class="ice-pane-bg" />
+        <polygon points="1920,780 1920,1080 1320,1080 1620,780" class="ice-pane-bg" />
+        <polygon points="1320,1080 600,1080 960,930" class="ice-pane-bg" />
+        <polygon points="600,1080 0,1080 0,780 300,780" class="ice-pane-bg" />
+        <polygon points="0,780 200,540 300,780" class="ice-pane-bg" />
+        <polygon points="0,300 300,300 200,540" class="ice-pane-bg" />
+        <polygon points="0,300 0,780 200,540" class="ice-pane-bg" />
+        <polygon points="1920,300 1920,780 1720,540" class="ice-pane-bg" />
+        <polygon points="960,150 1160,240 760,240" class="ice-pane-bg" />
+        <polygon points="960,930 1160,840 760,840" class="ice-pane-bg" />
+        <polygon points="1160,840 1620,780 1320,1080 960,930" class="ice-pane-bg" />
+
+        <!-- 项目 1: 左侧大方块 -->
+        <a href="#" class="ice-link">
+          <polygon points="300,780 200,540 300,300 760,240 760,840" class="ice-pane-active" />
+          <foreignObject x="350" y="450" width="200" height="200">
+            <div xmlns="http://www.w3.org/1999/xhtml" class="ice-content horizontal">
+              <div class="ice-num">I</div>
+              <h2 class="ice-title">幻梦</h2>
+              <div class="ice-sub">ILLUSION</div>
+            </div>
+          </foreignObject>
+          
+        </a>
+
+        <!-- 项目 2: 右侧大方块 -->
+        <a href="#" class="ice-link">
+          <polygon points="1620,300 1720,540 1620,780 1160,840 1160,240" class="ice-pane-active" />
+          <foreignObject x="1350" y="450" width="200" height="200">
+            <div xmlns="http://www.w3.org/1999/xhtml" class="ice-content horizontal">
+              <div class="ice-num">II</div>
+              <h2 class="ice-title">游园</h2>
+              <div class="ice-sub">GARDEN</div>
+            </div>
+          </foreignObject>
+          
+        </a>
+
+        <!-- 项目 3: 底部左侧块 -->
+        <a href="#" class="ice-link">
+          <polygon points="960,930 600,1080 300,780 760,840" class="ice-pane-active" />
+          <foreignObject x="600" y="850" width="200" height="150">
+            <div xmlns="http://www.w3.org/1999/xhtml" class="ice-content horizontal">
+              <div class="ice-num">III</div>
+              <h2 class="ice-title">镜花</h2>
+              <div class="ice-sub">MIRROR</div>
+            </div>
+          </foreignObject>
+          
+        </a>
+
+        <!-- 项目 4: 顶部左侧块 -->
+        <a href="#" class="ice-link">
+          <polygon points="600,0 960,150 760,240 300,300" class="ice-pane-active" />
+          <foreignObject x="550" y="100" width="200" height="150">
+            <div xmlns="http://www.w3.org/1999/xhtml" class="ice-content horizontal">
+              <div class="ice-num">IV</div>
+              <h2 class="ice-title">水月</h2>
+              <div class="ice-sub">WATER</div>
+            </div>
+          </foreignObject>
+          
+        </a>
+
+        <!-- 项目 5: 顶部右侧块 -->
+        <a href="#" class="ice-link">
+          <polygon points="960,150 1320,0 1620,300 1160,240" class="ice-pane-active" />
+          <foreignObject x="1150" y="100" width="200" height="150">
+            <div xmlns="http://www.w3.org/1999/xhtml" class="ice-content horizontal">
+              <div class="ice-num">V</div>
+              <h2 class="ice-title">浮生</h2>
+              <div class="ice-sub">LIFE</div>
+            </div>
+          </foreignObject>
+          
+        </a>
+
+        <!-- 对半分的中心大门 -->
+        <g class="center-group">
+          <rect x="760" y="240" width="400" height="600" fill="none" stroke="#d2b48c" stroke-width="4" pointer-events="none" />
+          
+          <g class="door-left-group">
+            <polygon points="760,240 960,240 960,840 760,840" class="door-left ice-pane-center" />
+            
+          </g>
+
+          <g class="door-right-group">
+            <polygon points="960,240 1160,240 1160,840 960,840" class="door-right ice-pane-center" />
+            
+          </g>
+
+          <!-- 三兔共耳转盘机关 -->
+          <g class="three-hares-btn" transform="translate(960, 540)">
+            <g class="three-hares-inner">
+              <defs>
+                <clipPath id="hare-circle-clip">
+                  <circle cx="0" cy="0" r="85"/>
+                </clipPath>
+              </defs>
+              <image 
+                href="/three-hares.png" 
+                x="-85" y="-85" 
+                width="170" height="170" 
+                clip-path="url(#hare-circle-clip)"
+              />
+              <circle cx="0" cy="0" r="85" fill="none" stroke="#d2b48c" stroke-width="4"/>
+              <circle cx="0" cy="0" r="95" fill="none" stroke="#d2b48c" stroke-width="3" stroke-dasharray="10 15"/>
+            </g>
+          </g>
+        </g>
+      </g>
+    </svg>
+
+      <!-- 3D 轮播卡片层 -->
+  <div class="s__scene js-carousel-scene">
+    <div class="s__work js-work"><div class="scroll-text">PROJECT I</div></div>
+    <div class="s__work js-work"><div class="scroll-text">PROJECT II</div></div>
+    <div class="s__work js-work"><div class="scroll-text">PROJECT III</div></div>
+    <div class="s__work js-work"><div class="scroll-text">PROJECT IV</div></div>
+    <div class="s__work js-work"><div class="scroll-text">PROJECT V</div></div>
+    <div class="s__work js-work"><div class="scroll-text">PROJECT VI</div></div>
+  </div>
+    
+  <!-- 3D 轮播卡片层 -->
+  <div class="s__scene js-carousel-scene">
+    <div class="s__work js-work"><div class="scroll-text">PROJECT I</div></div>
+    <div class="s__work js-work"><div class="scroll-text">PROJECT II</div></div>
+    <div class="s__work js-work"><div class="scroll-text">PROJECT III</div></div>
+    <div class="s__work js-work"><div class="scroll-text">PROJECT IV</div></div>
+    <div class="s__work js-work"><div class="scroll-text">PROJECT V</div></div>
+    <div class="s__work js-work"><div class="scroll-text">PROJECT VI</div></div>
+  </div>
+
+    <!-- 透明的重力粒子画布 -->
+    <canvas id="coin-canvas" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 100;"></canvas>
+  </section>
+</div>
+
+<style lang="scss" is:global>
+  .scroll-scene-container {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    min-height: 800px;
+    background-color: #FDF5E6; 
+    overflow: hidden; 
+  }
+
+  .domain-container {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100vw; height: 100vh;
+    // 1. 径向渐变：模拟展厅的聚光灯打在中央，四周微微暗下的氛围
+    background: radial-gradient(circle at 50% 50%, #FDF5E6 0%, #E8DCC7 100%);
+    z-index: 0;
+    overflow: hidden;
+    
+    // 2. 边缘水墨泼溅：使用原图进行极致模糊并加上 SVG 扭曲滤镜，模拟水墨在宣纸上晕染泼溅的效果
+    &::before {
+      content: "";
+      position: absolute;
+      // 位置稍微比 60% 高度的中心画卷大一圈，作为墨迹的扩散区
+      top: 10vh; left: -10vw; 
+      width: 120vw; height: 80vh;
+      background-image: url('/mural.png');
+      background-size: 100% 100%;
+      background-position: center;
+      // 核心魔法：先用 blur(40px) 提取原图边缘的主色调，再用 url(#ink-splash) 将这些色彩向外撕裂、泼溅！
+      filter: blur(40px) url(#ink-splash) contrast(1.2);
+      opacity: 0.55;
+      mix-blend-mode: multiply; // 正片叠底，完美模拟水墨浸入纸张的发暗效果
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    // 3. 噪点颗粒：利用 SVG 滤镜增加微小颗粒质感，覆盖整个屏幕（包含泼墨区和空白纸张区）
+    &::after {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background-image: url('data:image/svg+xml;utf8,%3Csvg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"%3E%3Cfilter id="noiseFilter"%3E%3CfeTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3" stitchTiles="stitch"/%3E%3C/filter%3E%3Crect width="100%25" height="100%25" filter="url(%23noiseFilter)"/%3E%3C/svg%3E');
+      opacity: 0.06;
+      mix-blend-mode: multiply;
+      pointer-events: none;
+      z-index: 0;
+    }
+  }
+
+  .webgl-canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    display: block;
+    z-index: 1;
+    // 3. 悬浮阴影：为透明 WebGL 画布添加滤镜阴影，完美贴合曲面边缘！
+    filter: drop-shadow(0 30px 60px rgba(139, 69, 19, 0.25)) drop-shadow(0 10px 20px rgba(0, 0, 0, 0.15));
+  }
+
+  .ice-content {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: #333; 
+    text-decoration: none;
+    transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+
+    &.vertical {
+      flex-direction: column;
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+    }
+
+    &.horizontal {
+      flex-direction: column;
+    }
+
+    .ice-num {
+      font-family: 'Songti SC', serif;
+      font-size: 1.5rem;
+      margin-bottom: 0.5rem;
+      color: #333; 
+    }
+
+    .ice-title {
+      font-family: 'Songti SC', serif;
+      font-size: 3rem;
+      margin: 0;
+      letter-spacing: 0.2em;
+      color: #333;
+    }
+
+    .ice-sub {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.2rem;
+      margin-top: 0.5rem;
+      opacity: 0.6;
+      letter-spacing: 0.1em;
+      color: #333;
+    }
+  }
+
+  .ice-crack-wrapper {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 10; 
+    pointer-events: none; 
+    will-change: transform, opacity;
+  }
+
+  .ice-crack-svg {
+    width: 100%; height: 100%;
+    display: block;
+    pointer-events: auto; 
+  }
+
+  .ice-lines {
+    stroke: #d2b48c; stroke-width: 8; stroke-linejoin: round;
+  }
+  
+  .ice-pane-bg, .ice-pane-center, .ice-pane-active {
+    fill: #fdf5e6; transition: fill 0.4s ease, filter 0.4s ease;
+  }
+  .ice-pane-bg:hover, 
+  .ice-link:hover .ice-pane-active,
+  .center-group:hover .ice-pane-center { 
+    fill: rgba(210, 180, 140, 0.3); 
+  }
+  .ice-link {
+    cursor: pointer;
+  }
+  .ice-link:hover .ice-content {
+    transform: scale(1.05);
+  }
+
+  .center-content-half {
+    width: 200px; height: 100%; overflow: hidden;
+  }
+  .center-content-half.right .center-content-inner {
+    transform: translateX(-200px);
+  }
+  .center-content-inner {
+    width: 400px; height: 100%; position: relative;
+  }
+  .bracket {
+    position: absolute; width: 40px; height: 40px; border: 4px solid #d2b48c;
+    &.bracket-tl { top: 40px; left: 40px; border-right: none; border-bottom: none; }
+    &.bracket-bl { bottom: 40px; left: 40px; border-right: none; border-top: none; }
+    &.bracket-tr { top: 40px; right: 40px; border-left: none; border-bottom: none; }
+    &.bracket-br { bottom: 40px; right: 40px; border-left: none; border-top: none; }
+  }
+  .s__scene {
+    position: absolute; top: 0; left: 0; z-index: 20; width: 100%; height: 100%;
+    perspective: 40rem; pointer-events: none;
+    transform-style: preserve-3d;
+  }
+  .s__work {
+    position: absolute; top: 50%; left: 50%; z-index: 2;
+    width: 250px; height: 500px; 
+    background: url('/scroll.png') no-repeat center center;
+    background-size: 100% 100%;
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: auto;
+    
+    transform: rotateY(calc(var(--progress) * -20deg)) 
+               translate3d(calc(var(--progress) * (50vw + 100%) - 50%), calc(var(--y) * 50% - 50%), calc(var(--progress) * var(--progress) * -5rem)) 
+               scale(var(--size));
+    will-change: transform;
+    opacity: 0;
+    filter: drop-shadow(0 10px 20px rgba(0,0,0,0.5));
+  }
+  .scroll-text {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2rem;
+    color: #333;
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    letter-spacing: 0.2em;
+    padding-top: 2rem;
+  }
+
+  .s__scene {
+    position: absolute; top: 0; left: 0; z-index: 20; width: 100%; height: 100%;
+    perspective: 40rem; pointer-events: none;
+    transform-style: preserve-3d;
+  }
+  .s__work {
+    position: absolute; top: 50%; left: 50%; z-index: 2;
+    width: 250px; height: 500px; 
+    background: url('/scroll.png') no-repeat center center;
+    background-size: 100% 100%;
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: auto;
+    
+    transform: rotateY(calc(var(--progress) * -20deg)) 
+               translate3d(calc(var(--progress) * (50vw + 100%) - 50%), calc(var(--y) * 50% - 50%), calc(var(--progress) * var(--progress) * -5rem)) 
+               scale(var(--size));
+    will-change: transform;
+    opacity: 0; /* Starts hidden until door opens */
+    filter: drop-shadow(0 10px 20px rgba(0,0,0,0.5));
+  }
+  .scroll-text {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2rem;
+    color: #333;
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    letter-spacing: 0.2em;
+    padding-top: 2rem;
+  }
+
+</style>
+
+
+
+<script>
+  import { gsap } from 'gsap';
+  import { ScrollTrigger } from 'gsap/ScrollTrigger';
+  import * as THREE from 'three';
+
+  const initThreeJS = () => {
+    const container = document.querySelector('.domain-container');
+    const canvas = document.getElementById('webgl-canvas');
+    if (!container || !canvas) return;
+
+    const scene = new THREE.Scene();
+    // 调小 FOV 至 60，减小边缘透视畸变，提供更清晰、电影感的视野
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 2000);
+    // 摄像机放在圆柱体中心 (0,0,0)
+
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+    const textureLoader = new THREE.TextureLoader();
+    textureLoader.load('/mural.png', (texture) => {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      
+      const imgAspect = texture.image.width / texture.image.height;
+      const radius = 500;
+
+      // 动态计算摄像机的视场角，以确定屏幕在 3D 空间中的可见高度
+      const vFovRad = THREE.MathUtils.degToRad(camera.fov);
+      const visibleHeightAtRadius = 2 * Math.tan(vFovRad / 2) * radius;
+      
+      // 折中方案：高度设定为屏幕可视高度的 60%
+      // 这样既不会像 contain 那样太细长（26%），也不会像 cover 那样占满全屏（100%）
+      const cylinderHeight = visibleHeightAtRadius * 0.6;
+      
+      // 严格按照原画比例计算弧长，绝对不拉伸畸变
+      const arcLength = cylinderHeight * imgAspect;
+      const thetaLength = arcLength / radius;
+
+      // 构建曲面背景
+      const geometry = new THREE.CylinderGeometry(radius, radius, cylinderHeight, 128, 1, true, -thetaLength/2, thetaLength);
+      // X 轴翻转，使内壁成像
+      geometry.scale(-1, 1, 1);
+      
+      texture.repeat.set(1, 1);
+      texture.offset.set(0, 0);
+
+      if (window.__muralSphere) {
+        scene.remove(window.__muralSphere);
+        window.__muralSphere.geometry.dispose();
+        window.__muralSphere.material.dispose();
+      }
+
+      const material = new THREE.MeshBasicMaterial({ map: texture });
+      const cylinderMesh = new THREE.Mesh(geometry, material);
+      
+      // 初始让画面居中面对摄像机
+      cylinderMesh.rotation.y = Math.PI;
+      scene.add(cylinderMesh);
+      
+      window.__muralSphere = cylinderMesh;
+    });
+
+    const animate = () => {
+      requestAnimationFrame(animate);
+      renderer.render(scene, camera);
+    };
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  };
+
+  const initMechanism = () => {
+    gsap.registerPlugin(ScrollTrigger);
+    
+    const container = document.querySelector('.scroll-scene-container');
+    const btnInner = document.querySelector('.three-hares-inner');
+    const doorLeft = document.querySelector('.door-left-group');
+    const doorRight = document.querySelector('.door-right-group');
+    const iceWrapper = document.querySelector('.js-ice-wrapper');
+    
+    if (!container) return;
+
+    const tl = gsap.timeline({
+      scrollTrigger: {
+        trigger: container,
+        start: "top top", 
+        end: "+=600%", 
+        scrub: 1, 
+        pin: true, 
+      }
+    });
+
+    // 阶段 1：三兔共耳机关旋转
+    tl.to(btnInner, { rotation: -360, transformOrigin: "50% 50%", duration: 2, ease: "none" });
+
+    // 阶段 2：解锁开门
+    tl.to(btnInner, { scale: 0, opacity: 0, duration: 0.8, ease: "power2.in" }, "unlock");
+    tl.to(doorLeft, { x: -250, duration: 1.5, ease: "power3.inOut" }, "unlock");
+    tl.to(doorRight, { x: 250, duration: 1.5, ease: "power3.inOut" }, "unlock");
+
+          
+       // 阶段 3：视窗无尽缩放，跌入壁画宇宙，完美对接到 IMAX 曲面背景
+    tl.to(iceWrapper, {
+      scale: 35, 
+      opacity: 0, 
+      transformOrigin: "50% 50%",
+      duration: 3,
+      ease: "power3.in"
+    }, "unlock+=0.5");
+
+    // 取消了摇摄动画，将
+    const works = document.querySelectorAll('.js-work');
+    works.forEach((work, i) => {
+      work.style.setProperty('--size', String(0.8 + Math.random() * 0.4));
+      work.style.setProperty('--y', String((0.3 + Math.random() * 0.5) * (i % 2 ? -1 : 1)));
+    });
+
+    // 阶段 3：视窗无尽缩放，跌入壁画宇宙，完美对接到 IMAX 曲面背景，将曲面画卷作为静谧、大气的环境背景固定展示
+  };
+
+  // =====================================
+  // 刀币重力粒子掉落系统
+  // =====================================
+  const initCanvas = () => {
+    const canvas = document.getElementById('coin-canvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    
+    const resize = () => {
+      canvas.width = canvas.offsetWidth;
+      canvas.height = canvas.offsetHeight;
+    };
+    window.addEventListener('resize', resize);
+    resize();
+
+    const coinSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 300" width="100" height="300">
+      <path d="M 40 65 L 60 65 L 60 120 C 60 180 80 260 85 280 L 50 290 C 30 250 20 180 20 120 L 40 65 Z" fill="#d2b48c" stroke="#8B4513" stroke-width="3"/>
+      <circle cx="50" cy="40" r="20" fill="none" stroke="#d2b48c" stroke-width="12"/>
+      <circle cx="50" cy="40" r="26" fill="none" stroke="#8B4513" stroke-width="3"/>
+      <circle cx="50" cy="40" r="14" fill="none" stroke="#8B4513" stroke-width="3"/>
+      <line x1="45" y1="90" x2="45" y2="240" stroke="#8B4513" stroke-width="3"/>
+      <line x1="35" y1="130" x2="55" y2="130" stroke="#8B4513" stroke-width="3"/>
+      <line x1="35" y1="180" x2="55" y2="180" stroke="#8B4513" stroke-width="3"/>
+    </svg>`;
+    
+    const coinImg = new Image();
+    coinImg.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(coinSvg);
+
+    const coins = [];
+
+    const spawnCoins = (x, y) => {
+      const count = Math.floor(Math.random() * 4) + 4;
+      for (let i = 0; i < count; i++) {
+        coins.push({
+          x: x,
+          y: y,
+          vx: (Math.random() - 0.5) * 4,
+          vy: (Math.random() - 1) * 8 - 2,
+          rotation: Math.random() * Math.PI * 2,
+          angularVelocity: (Math.random() - 0.5) * 0.15,
+          scale: Math.random() * 0.15 + 0.15
+        });
+      }
+    };
+
+    let animationId;
+    const loop = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      for (let i = coins.length - 1; i >= 0; i--) {
+        const p = coins[i];
+        p.vy += 0.15;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rotation += p.angularVelocity;
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rotation);
+        ctx.scale(p.scale, p.scale);
+        ctx.drawImage(coinImg, -50, -150, 100, 300);
+        ctx.restore();
+
+        if (p.y > canvas.height + 300) {
+          coins.splice(i, 1);
+        }
+      }
+      animationId = requestAnimationFrame(loop);
+    };
+
+    coinImg.onload = () => {
+      animationId = requestAnimationFrame(loop);
+    };
+
+    const shards = document.querySelectorAll('.ice-pane-bg, .ice-pane-active, .ice-pane-center, .door-left, .door-right, .ice-link');
+    shards.forEach(shard => {
+      shard.addEventListener('mouseenter', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        spawnCoins(x, y);
+      });
+    });
+  };
+
+  if (typeof window !== 'undefined') {
+    setTimeout(() => {
+      initThreeJS();
+      initMechanism();
+      initCanvas();
+    }, 100);
+  }
+</script>
+

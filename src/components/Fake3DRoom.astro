@@ -1,0 +1,211 @@
+---
+---
+
+<section id="fake-3d-room" class="room-container">
+  <!-- 底部固定一个画 SVG 的区域 -->
+  <svg class="room-grid" id="js-room-grid"></svg>
+
+  <!-- 内部悬浮的内容块，通过滚动控制其 translateY，产生错位感 -->
+  <div class="room-content" id="js-room-content">
+    <div class="image-wrapper">
+      <img src="/images/001.png" alt="Room Cover" />
+    </div>
+  </div>
+</section>
+
+<script>
+  /**
+   * 自定义的伪 3D 房间类
+   * 纯手工编写，无外链库，通过原生 scroll 和 requestAnimationFrame 实现。
+   */
+  class Fake3DRoom {
+    constructor() {
+      this.container = document.getElementById('fake-3d-room');
+      this.grid = document.getElementById('js-room-grid');
+      this.content = document.getElementById('js-room-content');
+      if (!this.container || !this.grid || !this.content) return;
+
+      this.scrollY = 0;
+      this.rect = { top: 0, height: 0, width: 0 };
+      this.viewportHeight = window.innerHeight;
+
+      // 绑定方法
+      this.tick = this.tick.bind(this);
+      this.resize = this.resize.bind(this);
+
+      // 初始化
+      this.resize();
+      window.addEventListener('resize', this.resize);
+      requestAnimationFrame(this.tick);
+    }
+
+    resize() {
+      this.rect = this.container.getBoundingClientRect();
+      // rect.top 是相对于视口的当前距离，我们需要加上 scrollY 获取它在整个文档中的绝对位置
+      this.absoluteTop = this.rect.top + window.scrollY;
+      this.rect.height = this.container.offsetHeight;
+      this.rect.width = this.container.offsetWidth;
+      this.viewportHeight = window.innerHeight;
+    }
+
+    tick() {
+      this.scrollY = window.scrollY;
+      
+      // 计算当前组件是否在视口中
+      const distanceToTop = this.absoluteTop - this.scrollY;
+      // 当 distanceToTop 小于 viewportHeight 时，说明组件顶部已进入视口底部
+      // 当 distanceToTop + rect.height < 0 时，说明组件完全离开视口上方
+      
+      let progress = 0;
+      const totalScrollableDistance = this.viewportHeight + this.rect.height;
+      const scrolledPast = this.viewportHeight - distanceToTop;
+      
+      if (scrolledPast > 0 && scrolledPast < totalScrollableDistance) {
+        // 在视口中，计算 0 到 1 的进度
+        progress = scrolledPast / totalScrollableDistance;
+      } else if (scrolledPast >= totalScrollableDistance) {
+        progress = 1;
+      } else {
+        progress = 0;
+      }
+
+      // 根据 progress 映射出一个偏移量。
+      // 我们改为极端偏移：起始 -400，终点 400。形成强烈的坠落感
+      const offsetY = (progress * 2 - 1) * 400; 
+      
+      // 应用偏移到内部图片块
+      this.content.style.transform = `translateY(${offsetY}px)`;
+
+      // 获取此时内容块实时的坐标，用于绘制连线
+      this.drawLines();
+
+      requestAnimationFrame(this.tick);
+    }
+
+    drawLines() {
+      // 外框的宽高即 SVG 的宽高
+      const W = this.rect.width;
+      const H = this.rect.height;
+      
+      // 获取中心内容块相对于容器的位置
+      const contentRect = this.content.getBoundingClientRect();
+      // 还需要计算该 rect 相对 container 左上角的局部坐标
+      // this.rect.top 是动态的，不准确，直接从 dom 结构里算
+      const containerRect = this.container.getBoundingClientRect();
+      
+      const innerX = contentRect.left - containerRect.left;
+      const innerY = contentRect.top - containerRect.top;
+      const innerW = contentRect.width;
+      const innerH = contentRect.height;
+
+      // 我们需要四个角落连线
+      const corners = [
+        // Top-Left
+        { outer: [0, 0], inner: [innerX, innerY] },
+        // Top-Right
+        { outer: [W, 0], inner: [innerX + innerW, innerY] },
+        // Bottom-Right
+        { outer: [W, H], inner: [innerX + innerW, innerY + innerH] },
+        // Bottom-Left
+        { outer: [0, H], inner: [innerX, innerY + innerH] }
+      ];
+
+      let pathStr = "";
+
+      const xLines = 8;
+      const yLines = 8;
+      
+      // 1. 连角线
+      corners.forEach(c => {
+        pathStr += `M ${c.outer[0]} ${c.outer[1]} L ${c.inner[0]} ${c.inner[1]} `;
+      });
+
+      // 2. 深度线（垂直/水平的分割），保持均匀
+      for(let i=1; i<xLines; i++) {
+        let p = i / xLines;
+        pathStr += `M ${p*W} 0 L ${innerX + p*innerW} ${innerY} `;
+        pathStr += `M ${p*W} ${H} L ${innerX + p*innerW} ${innerY + innerH} `;
+      }
+      for(let i=1; i<yLines; i++) {
+        let p = i / yLines;
+        pathStr += `M 0 ${p*H} L ${innerX} ${innerY + p*innerH} `;
+        pathStr += `M ${W} ${p*H} L ${innerX + innerW} ${innerY + p*innerH} `;
+      }
+
+      // 3. 横向视差线（核心精华：非线性的二次方分布）
+      const hLines = 8; 
+      for(let i=1; i<hLines; i++) {
+        // 二次方衰减：p 从 0 到 1，刚开始增长快，后面增长慢，意味着线条越来越密集
+        let p = 1 - Math.pow(1 - (1/hLines) * i, 2);
+        
+        // 计算在这个比例 p 下的四个透视角的坐标插值
+        let t_tl = { x: 0 + (innerX - 0)*p, y: 0 + (innerY - 0)*p };
+        let t_tr = { x: W + (innerX + innerW - W)*p, y: 0 + (innerY - 0)*p };
+        let b_bl = { x: 0 + (innerX - 0)*p, y: H + (innerY + innerH - H)*p };
+        let b_br = { x: W + (innerX + innerW - W)*p, y: H + (innerY + innerH - H)*p };
+
+        // 上面 (Top face)
+        pathStr += `M ${t_tl.x} ${t_tl.y} L ${t_tr.x} ${t_tr.y} `;
+        // 下面 (Bottom face)
+        pathStr += `M ${b_bl.x} ${b_bl.y} L ${b_br.x} ${b_br.y} `;
+        // 左面 (Left face)
+        pathStr += `M ${t_tl.x} ${t_tl.y} L ${b_bl.x} ${b_bl.y} `;
+        // 右面 (Right face)
+        pathStr += `M ${t_tr.x} ${t_tr.y} L ${b_br.x} ${b_br.y} `;
+      }
+
+      // 应用到 SVG
+      this.grid.innerHTML = `<path d="${pathStr}" stroke="#d2b48c" fill="none" stroke-width="1.5" />`;
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    new Fake3DRoom();
+  });
+</script>
+
+<style lang="scss">
+  .room-container {
+    position: relative;
+    width: 100vw;
+    min-height: 120vh; /* 稍微长一点给滚动的视差留空间 */
+    background-color: #fdf5e6; /* 米黄背景 */
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10rem 0; /* 上下留白，确保有空间进行平移 */
+  }
+
+  .room-grid {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none; /* 让事件穿透 */
+    z-index: 1;
+  }
+
+  .room-content {
+    position: relative;
+    z-index: 2;
+    width: 80vw;
+    max-width: 800px;
+    background-color: #fdf5e6; /* 米黄底色 */
+    border: 2px solid #d2b48c; /* 浅棕色边框 */
+    padding: 2rem; /* 内边距，或者直接贴边也可以 */
+    will-change: transform; /* 优化滚动时的重绘性能 */
+  }
+
+  .image-wrapper {
+    width: 100%;
+    height: auto;
+    img {
+      display: block;
+      width: 100%;
+      height: auto;
+      object-fit: contain;
+    }
+  }
+</style>
